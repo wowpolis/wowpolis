@@ -10,12 +10,16 @@
   let pages = $state<Change[]>(untrack(() => [...project.changes]))
   let visible = $state(pages.length)
   let busy = $state(false)
-  let problem = $state(false)
+  let problem = $state<'retry' | 'stale' | null>(null)
   const controller = new AbortController()
   onDestroy(() => controller.abort())
 
   async function focus(last: boolean) {
     await tick()
+    if (problem === 'stale') {
+      section.querySelector<HTMLButtonElement>('.refresh')?.focus({ preventScroll: true })
+      return
+    }
     const buttons = section.querySelectorAll<HTMLButtonElement>('button')
     buttons[last ? buttons.length - 1 : 0]?.focus({ preventScroll: true })
   }
@@ -23,13 +27,17 @@
   async function more() {
     if (busy) return
     busy = true
-    problem = false
+    problem = null
     const end = Math.min(visible + 5, project.total)
     try {
       if (pages.length < end) {
         const response = await fetch(asset(project, `changes?offset=${visible}`), {
           signal: AbortSignal.any([controller.signal, AbortSignal.timeout(12000)])
         })
+        if (response.status === 404) {
+          problem = 'stale'
+          return
+        }
         if (!response.ok) throw new Error()
         const entries: Change[] = await response.json()
         if (!Array.isArray(entries) || entries.length !== end - visible) throw new Error()
@@ -37,7 +45,7 @@
       }
       visible = end
     } catch {
-      problem = true
+      problem = 'retry'
     } finally {
       busy = false
       if (!controller.signal.aborted) await focus(false)
@@ -45,7 +53,7 @@
   }
 
   async function less() {
-    problem = false
+    problem = null
     visible = 3 + 5 * Math.floor((visible - 4) / 5)
     await focus(true)
     if (section.getBoundingClientRect().bottom < 148) section.scrollIntoView({ block: 'end' })
@@ -66,14 +74,20 @@
         </li>
       {/each}
     </ul>
-    {#if problem}<p role="alert">Couldn’t load changes. Try again or refresh.</p>{/if}
-    {#if project.total > 3}
+    {#if problem === 'stale'}
+      <button class="refresh" onclick={() => location.reload()}>
+        <Icon name="reload" /> Refresh project
+      </button>
+    {:else if problem}
+      <p role="alert">Couldn’t load changes. Try again or refresh.</p>
+    {/if}
+    {#if project.total > 3 && (problem !== 'stale' || visible > 3)}
       <Fold
         label="changes"
         controls={id}
         {busy}
         up={visible > 3 ? less : undefined}
-        down={visible < project.total ? more : undefined}
+        down={visible < project.total && problem !== 'stale' ? more : undefined}
       />
     {/if}
   </section>
@@ -82,6 +96,15 @@
 <style>
   section {
     scroll-margin-block: 110px 20px;
+  }
+  .refresh {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 13px;
+    color: var(--accent);
+    text-decoration: underline;
+    text-underline-offset: 3px;
   }
   ul {
     margin: 0;

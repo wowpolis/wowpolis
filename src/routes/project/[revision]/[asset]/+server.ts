@@ -1,3 +1,4 @@
+import { revisionPattern } from '#lib/server/validate.ts'
 import { database } from '#lib/server/data.ts'
 import { metrics } from '#lib/server/metrics.ts'
 import type { RequestHandler } from './$types'
@@ -6,7 +7,7 @@ const missing = () => new Response(null, { status: 404 })
 
 export const GET: RequestHandler = async ({ params, url }) => {
   const { revision, asset } = params
-  if (!/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/.test(revision)) return missing()
+  if (!revisionPattern.test(revision)) return missing()
   const args = { version_id: revision }
   try {
     const rpc = database()

@@ -36,16 +36,17 @@
   function start(e: TouchEvent) {
     const touch = e.touches[0]
     origin =
-      e.touches.length === 1 && long && matchMedia('(max-width:800px)').matches
+      touch && e.touches.length === 1 && long && matchMedia('(max-width:800px)').matches
         ? { x: touch.clientX, y: touch.clientY }
         : undefined
   }
   function finish(e: TouchEvent) {
-    if (!origin) return
-    const touch = e.changedTouches[0]
-    const dx = touch.clientX - origin.x,
-      dy = touch.clientY - origin.y
+    const startPoint = origin
     origin = undefined
+    const touch = e.changedTouches[0]
+    if (!startPoint || !touch || e.touches.length) return
+    const dx = touch.clientX - startPoint.x,
+      dy = touch.clientY - startPoint.y
     if (Math.abs(dy) < 32 || Math.abs(dy) < 1.6 * Math.abs(dx)) return
     const fromHandle = e.target instanceof Element && e.target.closest('.control')
     const reading = expanded && pre && pre.getBoundingClientRect().bottom > window.innerHeight

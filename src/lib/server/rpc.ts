@@ -1,12 +1,18 @@
-import type { Change, Links, Project } from '../model.ts'
+import { checks } from './validate.ts'
 
-type Read = {
-  wowpolis_index: [[], Project[]]
-  wowpolis_changes: [[{ version_id: string; start_at: number }], Change[]]
-  wowpolis_image: [[{ version_id: string; small: boolean }], string | null]
-  wowpolis_examples: [[{ version_id: string }], string[] | null]
-  wowpolis_links: [[{ version_id: string }], Links | null]
+type ParametersByName = {
+  wowpolis_index: []
+  wowpolis_changes: [{ version_id: string; start_at: number }]
+  wowpolis_image: [{ version_id: string; small: boolean }]
+  wowpolis_examples: [{ version_id: string }]
+  wowpolis_links: [{ version_id: string }]
 }
+
+type Result<K extends keyof ParametersByName> = (typeof checks)[K] extends (
+  value: unknown
+) => value is infer T
+  ? T
+  : never
 
 export function client(url: string, key: string) {
   const origin = new URL(url)
@@ -32,6 +38,7 @@ export function client(url: string, key: string) {
       const parts = key.split('.')
       valid =
         parts.length === 3 &&
+        parts[1] !== undefined &&
         JSON.parse(Buffer.from(parts[1], 'base64url').toString()).role === 'anon'
     } catch {
       valid = false
@@ -39,10 +46,10 @@ export function client(url: string, key: string) {
     if (!valid) throw new Error('Use a publishable or anon key on the server.')
     headers.set('Authorization', `Bearer ${key}`)
   }
-  return async function rpc<K extends keyof Read>(
+  return async function rpc<K extends keyof ParametersByName>(
     name: K,
-    ...params: Read[K][0]
-  ): Promise<Read[K][1]> {
+    ...params: ParametersByName[K]
+  ): Promise<Result<K>> {
     const response = await fetch(`${origin.origin}/rest/v1/rpc/${name}`, {
       method: 'POST',
       headers,
@@ -51,6 +58,8 @@ export function client(url: string, key: string) {
       signal: AbortSignal.timeout(10000)
     })
     if (!response.ok) throw new Error(`${name} failed with HTTP ${response.status}.`)
-    return await response.json()
+    const data: unknown = await response.json()
+    if (!checks[name](data)) throw new Error(`Invalid response from ${name}.`)
+    return data as Result<K>
   }
 }

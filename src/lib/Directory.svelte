@@ -4,7 +4,7 @@
   import Brand from './Brand.svelte'
   import { anchor, asset, type Project } from './model.ts'
   let { projects, email }: { projects: Project[]; email: string | null } = $props()
-  let rail = $state<HTMLDivElement>()!
+  let rail: HTMLDivElement
   let bar: HTMLElement
   let current = $state(0)
   let previous = $state(false)
@@ -12,6 +12,7 @@
   let slots = $state<number>()
   let arrows = $state(false)
   let frame = 0
+  let missing = $state<Record<string, boolean>>({})
 
   function measure() {
     if (!rail) return
@@ -20,8 +21,8 @@
   }
 
   function reveal(index: number, instant = false) {
-    const item = rail.children[index] as HTMLElement
-    if (!item) return
+    const item = rail.children[index]
+    if (!(item instanceof HTMLAnchorElement)) return
     const left = item.offsetLeft
     const right = left + item.offsetWidth - rail.clientWidth
     if (left < rail.scrollLeft || right > rail.scrollLeft) {
@@ -34,8 +35,8 @@
 
   function page(direction: number) {
     if (slots === projects.length) {
-      const target = rail.children[current + direction] as HTMLAnchorElement | undefined
-      target?.click()
+      const target = rail.children[current + direction]
+      if (target instanceof HTMLAnchorElement) target.click()
     } else rail.scrollBy({ left: direction * rail.clientWidth })
   }
 
@@ -49,7 +50,8 @@
     if (target === undefined) return
     event.preventDefault()
     const to = Math.max(0, Math.min(target, projects.length - 1))
-    const targetLink = rail.children[to] as HTMLElement
+    const targetLink = rail.children[to]
+    if (!(targetLink instanceof HTMLAnchorElement)) return
     targetLink.focus({ preventScroll: true })
     reveal(to)
   }
@@ -61,7 +63,9 @@
       high = projects.length
     while (low + 1 < high) {
       const mid = Math.floor((low + high) / 2)
-      const node = document.getElementById(anchor(projects[mid]))
+      const project = projects[mid]
+      if (!project) return
+      const node = document.getElementById(anchor(project))
       if (node && node.getBoundingClientRect().top <= boundary) low = mid
       else high = mid
     }
@@ -135,14 +139,16 @@
           onkeydown={(e) => key(e, index)}
         >
           <span>
-            <img
-              src={asset(item, 'thumb.png')}
-              loading="lazy"
-              alt=""
-              onerror={(e) => {
-                e.currentTarget.replaceWith(item.name.slice(0, 1))
-              }}
-            />
+            {#if missing[item.revision]}
+              {item.name.slice(0, 1)}
+            {:else}
+              <img
+                src={asset(item, 'thumb.png')}
+                loading="lazy"
+                alt=""
+                onerror={() => (missing[item.revision] = true)}
+              />
+            {/if}
           </span>
         </a>
       {/each}
