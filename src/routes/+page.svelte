@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { PageProps } from './$types'
+  import Artwork from '#lib/Artwork.svelte'
   import Brand from '#lib/Brand.svelte'
   import Directory from '#lib/Directory.svelte'
   import Project from '#lib/Project.svelte'
@@ -8,7 +9,7 @@
 </script>
 
 <svelte:head>
-  <title>Wowpolis</title>
+  <title>Wowpolis · We build stuff.</title>
   <meta name="description" content="We build stuff." />
   {#if data.projects.length}
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#faf9f6" />
@@ -21,7 +22,7 @@
 {#if data.projects.length}
   <main>
     <header class="banner">
-      <img src="/Banner.png" fetchpriority="high" width="2048" height="768" alt="Wowland" />
+      <Artwork src="/Banner.png" fetchpriority="high" alt="Wowland" />
       <h1 class="sr-only">Wowpolis</h1>
       <p>We build stuff.</p>
     </header>
@@ -35,16 +36,7 @@
 {:else}
   <main class="fallback">
     <h1 class="sr-only">Wowpolis</h1>
-    <picture>
-      <source media="(orientation: portrait)" srcset="/Nallback.jpeg" width="756" height="1344" />
-      <img
-        src="/Willback.jpeg"
-        width="1344"
-        height="756"
-        fetchpriority="high"
-        alt="A flowing copper circuit board"
-      />
-    </picture>
+    <Artwork fetchpriority="high" alt="A flowing copper circuit board" />
     <div class="overlay">
       <Brand projects={data.projects} email={data.email} />
       {#if data.unavailable}
@@ -65,17 +57,10 @@
   :global(html:has(.fallback)::-webkit-scrollbar) {
     display: none;
   }
-  .fallback,
-  .fallback picture,
-  .fallback img {
-    display: block;
-    width: 100%;
-  }
-  .fallback img {
+  .fallback {
+    position: relative;
     height: 100vh;
     height: 100dvh;
-    object-fit: cover;
-    object-position: center;
     background: #0c0b18;
   }
   .overlay {
@@ -111,14 +96,9 @@
     aspect-ratio: 8/3;
     box-shadow: 0 1px 2px #2538270c;
   }
-  .banner img {
-    display: block;
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    z-index: -1;
+  .banner:has(:global(.fallback-image)) p {
+    color: white;
+    text-shadow: 0 1px 5px #090916;
   }
   .banner p {
     position: absolute;

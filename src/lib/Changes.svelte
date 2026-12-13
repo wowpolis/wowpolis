@@ -2,7 +2,8 @@
   import { onDestroy, tick, untrack } from 'svelte'
   import Icon from './Icon.svelte'
   import Fold from './Fold.svelte'
-  import { asset, type Project, type Change } from './model.ts'
+  import { changePage, pageSize, StaleProject } from './changelog.ts'
+  import type { Project, Change } from './model.ts'
 
   let { project }: { project: Project } = $props()
   const id = $props.id()
@@ -24,24 +25,14 @@
     if (busy) return
     busy = true
     problem = null
-    const end = Math.min(visible + 5, project.total)
+    const end = Math.min(visible + pageSize, project.total)
     try {
       if (pages.length < end) {
-        const response = await fetch(asset(project, `changes?offset=${visible}`), {
-          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(12000)])
-        })
-        if (response.status === 404) {
-          problem = 'stale'
-          return
-        }
-        if (!response.ok) throw new Error()
-        const entries: Change[] = await response.json()
-        if (!Array.isArray(entries) || entries.length !== end - visible) throw new Error()
-        pages.push(...entries)
+        pages.push(...(await changePage(project, visible, controller.signal)))
       }
       visible = end
-    } catch {
-      if (!controller.signal.aborted) problem = 'retry'
+    } catch (error) {
+      if (!controller.signal.aborted) problem = error instanceof StaleProject ? 'stale' : 'retry'
     } finally {
       busy = false
       if (!controller.signal.aborted) await focus(false)
@@ -50,7 +41,8 @@
 
   async function less() {
     problem = null
-    visible = 3 + 5 * Math.floor((visible - 4) / 5)
+    const initial = project.changes.length
+    visible = initial + pageSize * Math.floor((visible - initial - 1) / pageSize)
     await focus(true)
     if (section.getBoundingClientRect().bottom < 148) section.scrollIntoView({ block: 'end' })
   }
@@ -64,7 +56,7 @@
           {#if entry.kind === 'warn'}
             <Icon name="warn" size={16} /><span class="sr-only">Warning.</span>
           {:else}
-            <span class="dot"></span>
+            <Icon name="info" size={16} /><span class="sr-only">Information.</span>
           {/if}
           <span>{entry.message}</span>
         </li>
@@ -77,12 +69,12 @@
       <button class="refresh" onclick={() => location.reload()}>
         <Icon name="reload" /> Refresh project
       </button>
-    {:else if project.total > 3}
+    {:else if project.total > project.changes.length}
       <Fold
         label="changes"
         controls={id}
         {busy}
-        up={visible > 3 ? less : undefined}
+        up={visible > project.changes.length ? less : undefined}
         down={visible < project.total ? more : undefined}
       />
     {/if}
@@ -98,7 +90,7 @@
     padding: 0;
     list-style: none;
     display: grid;
-    gap: 4px;
+    gap: 6px;
   }
   li {
     display: flex;
@@ -106,7 +98,10 @@
     white-space: pre-wrap;
     color: var(--secondary);
     overflow-wrap: anywhere;
-    padding: 8px 13px;
+    padding: 8px 12px;
+    background: var(--soft);
+    border: 1px solid var(--border);
+    border-radius: 16px;
     line-height: 1.7;
     gap: 11px;
   }
@@ -125,33 +120,20 @@
     background: var(--soft);
     color: var(--accent);
   }
-  .dot {
-    width: 4px;
-    height: 4px;
-    flex: none;
-    border-radius: 50%;
-    margin: 0 6px 3px;
-    background: var(--secondary);
-  }
   .warn {
-    padding: 7px 12px;
-    border: 1px solid #ca921d3d;
+    border-color: #ca921d3d;
     background: #e6a51a25;
     color: var(--warning);
-    border-radius: 16px;
   }
-  .warn :global(svg) {
+  li :global(svg) {
     align-self: flex-start;
-    margin-top: 3px;
+    margin-top: calc(0.85em - 8px);
   }
   @media (max-width: 640px) {
     li {
       font-size: 12px;
       gap: 8px;
       padding: 7px 9px;
-    }
-    .warn {
-      padding: 6px 8px;
       border-radius: 13px;
     }
   }

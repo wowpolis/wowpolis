@@ -13,6 +13,7 @@
   --code: #272932;
   --mint: #9aeccc;
   --ring: #84d5b3;
+  --mint-surface: color-mix(in srgb, var(--mint) 25%, var(--surface));
   --accent: #17694e;
   --warning: #775010;
   --shadow: 0 5px 16px #2c302412, 0 1px 3px #2c302406;
@@ -86,7 +87,9 @@ html:has(dialog[open]) {
   overflow: hidden;
 }
 @media (prefers-reduced-motion: reduce) {
-  * {
+  *,
+  *::before,
+  *::after {
     scroll-behavior: auto !important;
     transition: none !important;
     animation: none !important;

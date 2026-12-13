@@ -1,9 +1,19 @@
 <script lang="ts">
   import { onMount } from 'svelte'
+  import Artwork from './Artwork.svelte'
   import Icon from './Icon.svelte'
   import Code from './Code.svelte'
   import Changes from './Changes.svelte'
-  import { github, pypi, compact, anchor, asset, type Counts, type Project } from './model.ts'
+  import {
+    github,
+    pepy,
+    compact,
+    validCount,
+    anchor,
+    asset,
+    type Counts,
+    type Project
+  } from './model.ts'
 
   let { project }: { project: Project } = $props()
   const title = $props.id()
@@ -11,7 +21,6 @@
   let article: HTMLElement
   let examples = $state<string[]>([])
   let failed = $state(false)
-  let missing = $state(false)
   let counts = $state<Counts>({ stars: null, downloads: null })
   const controller = new AbortController()
 
@@ -41,7 +50,12 @@
       loadExamples()
       fetch(asset(project, 'stats'), { signal: controller.signal })
         .then(async (response) => {
-          if (response.ok) counts = await response.json()
+          if (!response.ok) return
+          const data: Partial<Counts> | null = await response.json()
+          counts = {
+            stars: validCount(data?.stars) ? data.stars : null,
+            downloads: validCount(data?.downloads) ? data.downloads : null
+          }
         })
         .catch(() => undefined)
     }
@@ -76,16 +90,7 @@
       title="Open on GitHub"
       aria-label={`Open ${project.name} on GitHub`}
     >
-      {#if missing}
-        <Icon name="github" size={40} />
-      {:else}
-        <img
-          src={asset(project, 'sprite.png')}
-          onerror={() => (missing = true)}
-          loading="lazy"
-          alt=""
-        />
-      {/if}
+      <Artwork src={asset(project, 'sprite.png')} minimum={864} loading="lazy" />
       <span class="badge"><Icon name="external" size={16} /></span>
     </a>
     <div class="detail">
@@ -105,11 +110,11 @@
           {/if}
           {#if counts.downloads !== null}
             <a
-              href={pypi(project)}
+              href={pepy(project)}
               target="_blank"
               rel="noreferrer"
-              title={`${counts.downloads} PyPI downloads last month`}
-              aria-label={`${compact(counts.downloads)}/mo PyPI downloads last month`}
+              title={`${counts.downloads} downloads in the last 30 days · PePY`}
+              aria-label={`${compact(counts.downloads)}/mo downloads in the last 30 days · PePY`}
             >
               <Icon name="download" size={16} />{compact(counts.downloads)}<span>/mo</span>
             </a>
@@ -176,27 +181,21 @@
     border-radius: 50%;
     border: 1px solid var(--border-strong);
     background: var(--surface);
-    box-shadow:
-      inset 0 0 0 6px var(--surface),
-      inset 0 0 0 7px var(--border);
+    box-shadow: 0 0 0 0 transparent;
     transition:
-      box-shadow 0.25s,
-      transform 0.28s var(--ease);
+      border-color 0.35s,
+      box-shadow 0.48s var(--ease),
+      transform 0.38s var(--ease);
   }
-  .sprite:hover,
-  .sprite:focus-visible {
-    box-shadow: 0 0 0 3px var(--ring);
+  .sprite:is(:hover, :focus-visible) {
+    border-color: var(--ring);
+    box-shadow:
+      0 0 0 3px var(--ring),
+      0 6px 24px #65d8ae36;
     transform: translateY(-3px);
   }
   .sprite:active {
     transform: scale(0.96);
-  }
-  img {
-    position: absolute;
-    width: 98%;
-    height: 98%;
-    object-fit: contain;
-    border-radius: 50%;
   }
   .badge {
     display: grid;
@@ -209,10 +208,17 @@
     border: 1px solid var(--border-strong);
     border-radius: 50%;
     background: var(--surface);
-    transition: transform 0.24s;
+    transition:
+      color 0.3s,
+      border-color 0.3s,
+      background-color 0.3s,
+      transform 0.38s var(--ease);
   }
-  .sprite:hover .badge {
-    transform: translate(1px, -1px);
+  .sprite:is(:hover, :focus-visible) .badge {
+    color: var(--accent);
+    background-color: var(--mint-surface);
+    border-color: var(--ring);
+    transform: translate(2px, -2px);
   }
   .detail {
     min-width: 0;
@@ -314,9 +320,6 @@
     }
     .sprite {
       width: 100%;
-      box-shadow:
-        inset 0 0 0 4px var(--surface),
-        inset 0 0 0 5px var(--border);
     }
     .badge {
       width: 26px;

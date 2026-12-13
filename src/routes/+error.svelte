@@ -1,5 +1,6 @@
 <script lang="ts">
   import { page } from '$app/state'
+  import Artwork from '#lib/Artwork.svelte'
   import Icon from '#lib/Icon.svelte'
 
   const title = $derived(page.status === 404 ? 'Page not found' : 'Couldn’t load this page')
@@ -12,7 +13,7 @@
 
 <main>
   <div>
-    <img src="/mark.svg" width="36" height="22" alt="Wowpolis" />
+    <div class="logo"><Artwork src="/mark.svg" alt="Wowpolis" mark /></div>
     <p>Wowpolis · {page.status}</p>
     <h1>{title}</h1>
     <a href="/"><Icon name="left" /> Back to Wowpolis</a>
@@ -28,11 +29,13 @@
     padding: 24px;
     text-align: center;
   }
-  img {
-    box-sizing: content-box;
+  .logo {
+    position: relative;
+    width: 60px;
+    aspect-ratio: 1;
+    margin-inline: auto;
     background: #fff;
     border-radius: 50%;
-    padding: 19px 12px;
     box-shadow: var(--shadow);
   }
   p {

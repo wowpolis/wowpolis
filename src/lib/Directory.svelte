@@ -1,13 +1,12 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte'
-  import { SvelteSet } from 'svelte/reactivity'
+  import Artwork from './Artwork.svelte'
   import Icon from './Icon.svelte'
   import Brand from './Brand.svelte'
   import { anchor, asset, type Project } from './model.ts'
   let { projects, email }: { projects: Project[]; email: string | null } = $props()
   let rail = $state<HTMLDivElement>()!
   let bar: HTMLElement
-  const missing = new SvelteSet<string>()
   let current = $state(0)
   let previous = $state(false)
   let next = $state(false)
@@ -137,16 +136,7 @@
           onkeydown={(e) => key(e, index)}
         >
           <span>
-            {#if missing.has(item.revision)}
-              {item.name.slice(0, 1)}
-            {:else}
-              <img
-                src={asset(item, 'thumb.png')}
-                loading="lazy"
-                alt=""
-                onerror={() => missing.add(item.revision)}
-              />
-            {/if}
+            <Artwork src={asset(item, 'thumb.png')} minimum={144} loading="lazy" />
           </span>
         </a>
       {/each}
@@ -219,24 +209,20 @@
     background: var(--soft);
     border: 1px solid var(--border);
     transition:
-      transform 0.26s var(--ease),
-      border-color 0.23s,
-      background 0.23s,
-      box-shadow 0.23s;
+      transform 0.32s var(--ease),
+      color 0.3s,
+      border-color 0.3s,
+      background-color 0.3s,
+      box-shadow 0.48s var(--ease);
   }
   .rail span {
     width: calc(var(--button) - 10px);
     aspect-ratio: 1;
     position: relative;
     overflow: hidden;
-    font-weight: 700;
-  }
-  .rail img {
-    position: absolute;
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
-    pointer-events: none;
+    box-shadow:
+      0 0 0 0 var(--surface),
+      0 0 0 0 transparent;
   }
   [aria-current] span {
     border-color: var(--text);
@@ -255,23 +241,31 @@
     opacity: 0.42;
     cursor: default;
   }
+  button:enabled:focus-visible {
+    color: var(--accent);
+    background-color: var(--mint-surface);
+    border-color: var(--ring);
+  }
   @media (hover: hover) {
-    a:hover span,
     button:enabled:hover {
       transform: translateY(-2px);
-      background: var(--surface);
-      border-color: var(--secondary);
+      color: var(--accent);
+      background-color: var(--mint-surface);
+      border-color: var(--ring);
     }
-    a:hover img {
-      transform: scale(1.055);
+    a:hover span {
+      transform: scale(1.035);
+      border-color: var(--ring);
+    }
+    a:not([aria-current]):hover span {
+      box-shadow:
+        0 0 0 2px var(--surface),
+        0 0 0 3px var(--ring);
     }
   }
   a:active span,
   button:enabled:active {
     transform: scale(0.87);
-  }
-  img {
-    transition: transform 0.24s var(--ease);
   }
   @media (max-width: 640px) {
     nav {
