@@ -10,7 +10,12 @@
 <svelte:head>
   <title>Wowpolis</title>
   <meta name="description" content="We build stuff." />
-  <meta name="theme-color" content={data.projects.length ? '#faf9f6' : '#0c0b18'} />
+  {#if data.projects.length}
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#faf9f6" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#171815" />
+  {:else}
+    <meta name="theme-color" content="#0c0b18" />
+  {/if}
 </svelte:head>
 
 {#if data.projects.length}
@@ -43,7 +48,7 @@
     <div class="overlay">
       <Brand projects={data.projects} email={data.email} />
       {#if data.unavailable}
-        <button class="retry" onclick={() => location.reload()}>
+        <button class="retry" aria-label="Retry loading projects" onclick={() => location.reload()}>
           <Icon name="reload" /> Retry
         </button>
       {/if}
@@ -52,93 +57,6 @@
 {/if}
 
 <style>
-  :global(*) {
-    box-sizing: border-box;
-  }
-  :global(:root) {
-    --page: #faf9f6;
-    --surface: #fff;
-    --glass: #fffffff5;
-    --soft: #f4f3ef;
-    --border: #e8e6df;
-    --border-strong: #d6d3ca;
-    --text: #292a25;
-    --secondary: #5d5f57;
-    --code: #272932;
-    --mint: #9aeccc;
-    --ring: #84d5b3;
-    --accent: #17694e;
-    --warning: #775010;
-    --shadow: 0 5px 16px #2c302412, 0 1px 3px #2c302406;
-    --ease: cubic-bezier(0.2, 0.75, 0.25, 1);
-    --button: 60px;
-    color-scheme: light;
-    scroll-behavior: smooth;
-  }
-  @media (prefers-color-scheme: dark) {
-    :global(:root) {
-      --page: #171815;
-      --surface: #22231f;
-      --glass: #22231ff5;
-      --soft: #2b2c27;
-      --border: #393a33;
-      --border-strong: #505147;
-      --text: #efeee7;
-      --secondary: #d2d0c7;
-      --code: #24262c;
-      --accent: #94e7c4;
-      --warning: #f9d58a;
-      color-scheme: dark;
-    }
-  }
-  :global(body) {
-    margin: 0;
-    background: var(--page);
-    color: var(--text);
-    font:
-      13px 'SFMono-Regular',
-      Consolas,
-      'Liberation Mono',
-      Menlo,
-      monospace;
-    -webkit-font-smoothing: antialiased;
-  }
-  :global(svg) {
-    flex: none;
-  }
-  :global(button),
-  :global(a) {
-    font: inherit;
-    color: inherit;
-    text-decoration: none;
-    -webkit-tap-highlight-color: transparent;
-    touch-action: manipulation;
-  }
-  :global(button) {
-    cursor: pointer;
-    border: 0;
-    padding: 0;
-    background: none;
-  }
-  :global(:focus-visible) {
-    outline: 2px solid var(--accent);
-    outline-offset: 3px;
-  }
-  :global(::selection) {
-    background: #b3f2d8;
-    color: #242521;
-  }
-  :global(.sr-only) {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-  :global(html:has(dialog[open])) {
-    overflow: hidden;
-  }
   :global(html:has(.fallback)) {
     scrollbar-width: none;
     overscroll-behavior: none;
@@ -154,9 +72,8 @@
     width: 100%;
   }
   .fallback img {
-    height: auto;
-    min-height: 106vh;
-    min-height: 106lvh;
+    height: 100vh;
+    height: 100dvh;
     object-fit: cover;
     object-position: center;
     background: #0c0b18;
@@ -245,13 +162,6 @@
   @media (max-width: 355px) {
     :global(:root) {
       --button: 44px;
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    :global(*) {
-      scroll-behavior: auto !important;
-      transition: none !important;
-      animation: none !important;
     }
   }
 </style>

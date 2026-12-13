@@ -10,7 +10,7 @@
   let pages = $state<Change[]>(untrack(() => [...project.changes]))
   let visible = $state(pages.length)
   let busy = $state(false)
-  let problem = $state(false)
+  let problem = $state<'stale' | 'retry' | null>(null)
   const controller = new AbortController()
   onDestroy(() => controller.abort())
 
@@ -23,13 +23,17 @@
   async function more() {
     if (busy) return
     busy = true
-    problem = false
+    problem = null
     const end = Math.min(visible + 5, project.total)
     try {
       if (pages.length < end) {
         const response = await fetch(asset(project, `changes?offset=${visible}`), {
           signal: AbortSignal.any([controller.signal, AbortSignal.timeout(12000)])
         })
+        if (response.status === 404) {
+          problem = 'stale'
+          return
+        }
         if (!response.ok) throw new Error()
         const entries: Change[] = await response.json()
         if (!Array.isArray(entries) || entries.length !== end - visible) throw new Error()
@@ -37,7 +41,7 @@
       }
       visible = end
     } catch {
-      problem = true
+      if (!controller.signal.aborted) problem = 'retry'
     } finally {
       busy = false
       if (!controller.signal.aborted) await focus(false)
@@ -45,7 +49,7 @@
   }
 
   async function less() {
-    problem = false
+    problem = null
     visible = 3 + 5 * Math.floor((visible - 4) / 5)
     await focus(true)
     if (section.getBoundingClientRect().bottom < 148) section.scrollIntoView({ block: 'end' })
@@ -66,8 +70,14 @@
         </li>
       {/each}
     </ul>
-    {#if problem}<p role="alert">Couldn’t load changes. Try again or refresh.</p>{/if}
-    {#if project.total > 3}
+    {#if problem === 'retry'}
+      <p role="alert">Couldn’t load changes. Try again.</p>
+    {/if}
+    {#if problem === 'stale'}
+      <button class="refresh" onclick={() => location.reload()}>
+        <Icon name="reload" /> Refresh project
+      </button>
+    {:else if project.total > 3}
       <Fold
         label="changes"
         controls={id}
@@ -102,6 +112,18 @@
   }
   li span:last-child {
     min-width: 0;
+  }
+  .refresh {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    margin-top: 8px;
+    min-height: 44px;
+    gap: 8px;
+    border-radius: 12px;
+    background: var(--soft);
+    color: var(--accent);
   }
   .dot {
     width: 4px;

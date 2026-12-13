@@ -1,11 +1,13 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte'
+  import { SvelteSet } from 'svelte/reactivity'
   import Icon from './Icon.svelte'
   import Brand from './Brand.svelte'
   import { anchor, asset, type Project } from './model.ts'
   let { projects, email }: { projects: Project[]; email: string | null } = $props()
   let rail = $state<HTMLDivElement>()!
   let bar: HTMLElement
+  const missing = new SvelteSet<string>()
   let current = $state(0)
   let previous = $state(false)
   let next = $state(false)
@@ -135,14 +137,16 @@
           onkeydown={(e) => key(e, index)}
         >
           <span>
-            <img
-              src={asset(item, 'thumb.png')}
-              loading="lazy"
-              alt=""
-              onerror={(e) => {
-                e.currentTarget.replaceWith(item.name.slice(0, 1))
-              }}
-            />
+            {#if missing.has(item.revision)}
+              {item.name.slice(0, 1)}
+            {:else}
+              <img
+                src={asset(item, 'thumb.png')}
+                loading="lazy"
+                alt=""
+                onerror={() => missing.add(item.revision)}
+              />
+            {/if}
           </span>
         </a>
       {/each}

@@ -1,46 +1,62 @@
 import { database } from '#lib/server/data.ts'
-import { revisionPattern } from '#lib/server/validation.ts'
 import { metrics } from '#lib/server/metrics.ts'
+import { revisionPattern } from '#lib/server/validation.ts'
 import type { RequestHandler } from './$types'
 
-const missing = () => new Response(null, { status: 404 })
+const assets = new Set(['stats', 'examples', 'changes', 'sprite.png', 'thumb.png'])
+const revisionHeaders = {
+  'cache-control': 'public, max-age=86400, immutable',
+  'vercel-cdn-cache-control': 'public, max-age=86400'
+}
+
+function unavailable(status: 400 | 404 | 503) {
+  return new Response(null, { status, headers: { 'cache-control': 'no-store' } })
+}
 
 export const GET: RequestHandler = async ({ params, url }) => {
   const { revision, asset } = params
-  if (!revisionPattern.test(revision)) return missing()
+  if (!revisionPattern.test(revision) || !assets.has(asset)) return unavailable(404)
   const args = { version_id: revision }
   try {
     const rpc = database()
     if (asset === 'stats') {
       const links = await rpc('wowpolis_links', args)
-      if (!links) return missing()
+      if (!links) return unavailable(404)
       return Response.json(await metrics(links), {
-        headers: { 'cache-control': 'public, max-age=900' }
+        headers: {
+          'cache-control': 'public, max-age=900',
+          'vercel-cdn-cache-control': 'public, max-age=900, stale-while-revalidate=300'
+        }
       })
     }
-    const headers = { 'cache-control': 'public, max-age=86400, immutable' }
     if (asset === 'examples') {
       const snippets = await rpc('wowpolis_examples', args)
-      return snippets ? Response.json(snippets, { headers }) : missing()
+      return snippets ? Response.json(snippets, { headers: revisionHeaders }) : unavailable(404)
     }
     if (asset === 'changes') {
-      const raw = url.searchParams.get('offset')
-      const offset = Number(raw)
-      if (!raw || !/^[1-9]\d{0,3}$/.test(raw) || offset < 3 || (offset - 3) % 5 !== 0)
-        return new Response(null, { status: 400 })
+      const offsets = url.searchParams.getAll('offset')
+      const offset = Number(offsets[0])
+      if (
+        offsets.length !== 1 ||
+        !/^[1-9]\d{0,3}$/.test(offsets[0]) ||
+        offset < 3 ||
+        (offset - 3) % 5 !== 0
+      )
+        return unavailable(400)
       const page = await rpc('wowpolis_changes', { ...args, start_at: offset })
-      return page.length ? Response.json(page, { headers }) : missing()
+      return page.length ? Response.json(page, { headers: revisionHeaders }) : unavailable(404)
     }
-    if (asset === 'sprite.png' || asset === 'thumb.png') {
-      const content = await rpc('wowpolis_image', { ...args, small: asset === 'thumb.png' })
-      if (!content) return missing()
-      return new Response(Buffer.from(content, 'base64'), {
-        headers: { ...headers, 'content-type': 'image/png', 'x-content-type-options': 'nosniff' }
-      })
-    }
-    return missing()
+    const content = await rpc('wowpolis_image', { ...args, small: asset === 'thumb.png' })
+    if (!content) return unavailable(404)
+    return new Response(Buffer.from(content, 'base64'), {
+      headers: {
+        ...revisionHeaders,
+        'content-type': 'image/png',
+        'x-content-type-options': 'nosniff'
+      }
+    })
   } catch (error) {
     console.error('Wowpolis', error instanceof Error ? error.message : 'Project asset unavailable')
-    return new Response(null, { status: 503, headers: { 'cache-control': 'no-store' } })
+    return unavailable(503)
   }
 }

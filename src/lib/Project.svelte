@@ -45,6 +45,10 @@
         })
         .catch(() => undefined)
     }
+    if (typeof IntersectionObserver === 'undefined') {
+      load()
+      return () => controller.abort()
+    }
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries.some((entry) => entry.isIntersecting)) {
