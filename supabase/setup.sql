@@ -1,5 +1,7 @@
 begin;
 
+set local search_path = pg_catalog;
+
 create schema if not exists wowpolis;
 revoke all on schema wowpolis from public, anon, authenticated;
 grant usage on schema wowpolis to anon, authenticated, service_role;
@@ -57,9 +59,10 @@ alter table wowpolis.files enable row level security;
 alter table wowpolis.changes enable row level security;
 
 revoke all on wowpolis.projects, wowpolis.files, wowpolis.changes from public, anon, authenticated;
-grant select on wowpolis.projects, wowpolis.files, wowpolis.changes to anon, authenticated;
+grant select (id, name, slug, revision, summary, repo, package) on wowpolis.projects to anon, authenticated;
+grant select on wowpolis.files, wowpolis.changes to anon, authenticated;
 grant select, insert, update, delete on wowpolis.projects, wowpolis.files, wowpolis.changes to service_role;
-grant usage on all sequences in schema wowpolis to service_role;
+grant usage on sequence wowpolis.projects_id_seq to service_role;
 
 drop policy if exists published on wowpolis.projects;
 create policy published on wowpolis.projects for select to anon, authenticated using (true);
@@ -138,6 +141,15 @@ declare
   keep boolean := false;
   slot text;
 begin
+  if operation in ('project', 'update') then
+    if jsonb_typeof(payload->'changes') is distinct from 'array' or
+       jsonb_typeof(payload->'snippets') is distinct from 'object' then
+      raise exception 'Invalid project files';
+    end if;
+    if jsonb_array_length(payload->'changes') > 10000 then
+      return jsonb_build_object('status', 'full');
+    end if;
+  end if;
   if operation = 'project' then
     insert into wowpolis.projects (name, revision, summary, repo, package, imported_log)
       values (project_name, next_id, payload->>'summary', payload->>'repo', payload->>'package', incoming_hash)
@@ -168,10 +180,6 @@ begin
     raise exception 'Invalid operation';
   end if;
 
-  if jsonb_typeof(payload->'changes') is distinct from 'array' or
-     jsonb_typeof(payload->'snippets') is distinct from 'object' then
-    raise exception 'Invalid project files';
-  end if;
   insert into wowpolis.files (project_id, filename, content) values
     (target, 'sprite.png', decode(payload->>'sprite', 'base64')),
     (target, 'thumb.png', decode(payload->>'thumb', 'base64'));

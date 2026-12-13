@@ -19,6 +19,7 @@
   <header>
     <div>
       <h2 id="origin">Wowpolis <span>=</span> <em>Wow + Metropolis</em></h2>
+      {#if !projects.length}<p>We build stuff.</p>{/if}
     </div>
     <button class="close" aria-label="Close" onclick={() => modal.close()}>
       <Icon name="close" />
@@ -118,6 +119,7 @@
     letter-spacing: -0.7px;
   }
   h2 span,
+  p,
   li a {
     color: var(--secondary);
   }
@@ -125,6 +127,10 @@
     font:
       italic 17px Georgia,
       serif;
+  }
+  p {
+    margin: 8px 0;
+    font-size: 12px;
   }
   .close {
     display: grid;

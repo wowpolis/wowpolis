@@ -1,20 +1,16 @@
 <script lang="ts">
   import type { PageProps } from './$types'
-  import Fallback from '#lib/Fallback.svelte'
+  import Brand from '#lib/Brand.svelte'
   import Directory from '#lib/Directory.svelte'
   import Project from '#lib/Project.svelte'
+  import Icon from '#lib/Icon.svelte'
   let { data }: PageProps = $props()
 </script>
 
 <svelte:head>
   <title>Wowpolis</title>
   <meta name="description" content="We build stuff." />
-  {#if data.projects.length}
-    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#171815" />
-    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#faf9f6" />
-  {:else}
-    <meta name="theme-color" content="#0c0b18" />
-  {/if}
+  <meta name="theme-color" content={data.projects.length ? '#faf9f6' : '#0c0b18'} />
 </svelte:head>
 
 {#if data.projects.length}
@@ -32,7 +28,27 @@
     </div>
   </main>
 {:else}
-  <Fallback unavailable={data.unavailable} />
+  <main class="fallback">
+    <h1 class="sr-only">Wowpolis</h1>
+    <picture>
+      <source media="(orientation: portrait)" srcset="/Nallback.jpeg" width="756" height="1344" />
+      <img
+        src="/Willback.jpeg"
+        width="1344"
+        height="756"
+        fetchpriority="high"
+        alt="A flowing copper circuit board"
+      />
+    </picture>
+    <div class="overlay">
+      <Brand projects={data.projects} email={data.email} />
+      {#if data.unavailable}
+        <button class="retry" onclick={() => location.reload()}>
+          <Icon name="reload" /> Retry
+        </button>
+      {/if}
+    </div>
+  </main>
 {/if}
 
 <style>
@@ -123,7 +139,47 @@
   :global(html:has(dialog[open])) {
     overflow: hidden;
   }
-  main {
+  :global(html:has(.fallback)) {
+    scrollbar-width: none;
+    overscroll-behavior: none;
+    background: #0c0b18;
+  }
+  :global(html:has(.fallback)::-webkit-scrollbar) {
+    display: none;
+  }
+  .fallback,
+  .fallback picture,
+  .fallback img {
+    display: block;
+    width: 100%;
+  }
+  .fallback img {
+    height: auto;
+    min-height: 106vh;
+    min-height: 106lvh;
+    object-fit: cover;
+    object-position: center;
+    background: #0c0b18;
+  }
+  .overlay {
+    position: fixed;
+    z-index: 2;
+    left: max(clamp(16px, 3vw, 42px), env(safe-area-inset-left));
+    top: max(clamp(16px, 3vw, 42px), env(safe-area-inset-top));
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .retry {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: bold;
+    background: var(--surface);
+    padding: 14px;
+    border-radius: 40px;
+  }
+  main:not(.fallback) {
     max-width: 1192px;
     padding: max(24px, env(safe-area-inset-top)) max(4vw, env(safe-area-inset-right)) 80px
       max(4vw, env(safe-area-inset-left));
@@ -161,7 +217,7 @@
     padding: 0 2.2%;
   }
   @media (min-width: 1200px) {
-    main {
+    main:not(.fallback) {
       padding-inline: 48px;
     }
   }
@@ -169,7 +225,7 @@
     :global(:root) {
       --button: 48px;
     }
-    main {
+    main:not(.fallback) {
       padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 48px
         max(12px, env(safe-area-inset-left));
     }

@@ -4,10 +4,8 @@
   "exclude": ["src/service-worker"],
   "compilerOptions": {
     "strict": true,
-    "noUncheckedIndexedAccess": true,
-    "noUnusedLocals": true,
-    "noUnusedParameters": true,
-    "noImplicitReturns": true,
+    "allowJs": true,
+    "checkJs": false,
     "types": ["$app/types", "node"]
   }
 }

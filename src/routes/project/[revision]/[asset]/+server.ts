@@ -1,5 +1,5 @@
-import { revisionPattern } from '#lib/server/validate.ts'
 import { database } from '#lib/server/data.ts'
+import { revisionPattern } from '#lib/server/validation.ts'
 import { metrics } from '#lib/server/metrics.ts'
 import type { RequestHandler } from './$types'
 
@@ -21,7 +21,7 @@ export const GET: RequestHandler = async ({ params, url }) => {
     const headers = { 'cache-control': 'public, max-age=86400, immutable' }
     if (asset === 'examples') {
       const snippets = await rpc('wowpolis_examples', args)
-      return snippets?.length === 3 ? Response.json(snippets, { headers }) : missing()
+      return snippets ? Response.json(snippets, { headers }) : missing()
     }
     if (asset === 'changes') {
       const raw = url.searchParams.get('offset')
@@ -29,7 +29,7 @@ export const GET: RequestHandler = async ({ params, url }) => {
       if (!raw || !/^[1-9]\d{0,3}$/.test(raw) || offset < 3 || (offset - 3) % 5 !== 0)
         return new Response(null, { status: 400 })
       const page = await rpc('wowpolis_changes', { ...args, start_at: offset })
-      return page?.length ? Response.json(page, { headers }) : missing()
+      return page.length ? Response.json(page, { headers }) : missing()
     }
     if (asset === 'sprite.png' || asset === 'thumb.png') {
       const content = await rpc('wowpolis_image', { ...args, small: asset === 'thumb.png' })
@@ -39,7 +39,8 @@ export const GET: RequestHandler = async ({ params, url }) => {
       })
     }
     return missing()
-  } catch {
-    return new Response(null, { status: 503 })
+  } catch (error) {
+    console.error('Wowpolis', error instanceof Error ? error.message : 'Project asset unavailable')
+    return new Response(null, { status: 503, headers: { 'cache-control': 'no-store' } })
   }
 }

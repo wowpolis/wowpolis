@@ -1,65 +1,70 @@
-import { checks } from './validate.ts'
+import type { Change, Links, Project } from '../model.ts'
+import { changes, examples, links, projects } from './validation.ts'
 
-type ParametersByName = {
-  wowpolis_index: []
-  wowpolis_changes: [{ version_id: string; start_at: number }]
-  wowpolis_image: [{ version_id: string; small: boolean }]
-  wowpolis_examples: [{ version_id: string }]
-  wowpolis_links: [{ version_id: string }]
+type Version = { version_id: string }
+type Read = {
+  wowpolis_index: [[], Project[]]
+  wowpolis_changes: [[Version & { start_at: number }], Change[]]
+  wowpolis_image: [[Version & { small: boolean }], string | null]
+  wowpolis_examples: [[Version], string[] | null]
+  wowpolis_links: [[Version], Links | null]
 }
 
-type Result<K extends keyof ParametersByName> = (typeof checks)[K] extends (
-  value: unknown
-) => value is infer T
-  ? T
-  : never
+const validators: { [K in keyof Read]: (value: unknown) => value is Read[K][1] } = {
+  wowpolis_index: projects,
+  wowpolis_changes: changes,
+  wowpolis_image: (value): value is string | null =>
+    value === null || (typeof value === 'string' && value.startsWith('iVBORw0KGgo')),
+  wowpolis_examples: (value) => value === null || examples(value),
+  wowpolis_links: (value) => value === null || links(value)
+}
 
-export function client(url: string, key: string) {
-  const origin = new URL(url)
-  const local = ['127.0.0.1', 'localhost', '[::1]'].includes(origin.hostname)
+function originOf(url: string) {
+  const origin = URL.parse(url)
+  const local = origin && ['127.0.0.1', 'localhost', '[::1]'].includes(origin.hostname)
   if (
+    !origin ||
     (origin.protocol !== 'https:' && !(local && origin.protocol === 'http:')) ||
     origin.username ||
     origin.password ||
     origin.pathname !== '/' ||
-    origin.search ||
-    origin.hash
-  ) {
+    !/^https?:\/\/[^/\\?#\s@]+\/?$/i.test(url)
+  )
     throw new Error('Invalid Supabase origin.')
-  }
+  return origin.origin
+}
+
+export function client(url: string, key: string) {
+  const origin = originOf(url)
+  if (key.length > 8192 || !/^sb_publishable_[\w.-]+$/.test(key))
+    throw new Error('Set SUPABASE_PUBLISHABLE_KEY to a Supabase publishable key.')
   const headers = new Headers({
     apikey: key,
     'Content-Type': 'application/json',
+    'Content-Profile': 'public',
     Accept: 'application/json'
   })
-  if (!key.startsWith('sb_publishable_')) {
-    let valid = false
-    try {
-      const parts = key.split('.')
-      valid =
-        parts.length === 3 &&
-        parts[1] !== undefined &&
-        JSON.parse(Buffer.from(parts[1], 'base64url').toString()).role === 'anon'
-    } catch {
-      valid = false
-    }
-    if (!valid) throw new Error('Use a publishable or anon key on the server.')
-    headers.set('Authorization', `Bearer ${key}`)
-  }
-  return async function rpc<K extends keyof ParametersByName>(
+  return async function rpc<K extends keyof Read>(
     name: K,
-    ...params: ParametersByName[K]
-  ): Promise<Result<K>> {
-    const response = await fetch(`${origin.origin}/rest/v1/rpc/${name}`, {
+    ...params: Read[K][0]
+  ): Promise<Read[K][1]> {
+    const response = await fetch(`${origin}/rest/v1/rpc/${name}`, {
       method: 'POST',
       headers,
       body: JSON.stringify(params[0] ?? {}),
       redirect: 'error',
       signal: AbortSignal.timeout(10000)
     })
-    if (!response.ok) throw new Error(`${name} failed with HTTP ${response.status}.`)
-    const data: unknown = await response.json()
-    if (!checks[name](data)) throw new Error(`Invalid response from ${name}.`)
-    return data as Result<K>
+    if (!response.ok) {
+      const problem = await response.json().catch(() => null)
+      const code =
+        typeof problem?.code === 'string' && /^(?:PGRST\d{3}|[A-Z0-9]{5})$/.test(problem.code)
+          ? ` · ${problem.code}`
+          : ''
+      throw new Error(`public.${name} · HTTP ${response.status}${code}`)
+    }
+    const value: unknown = await response.json().catch(() => undefined)
+    if (!validators[name](value)) throw new Error(`Invalid response from public.${name}.`)
+    return value
   }
 }
