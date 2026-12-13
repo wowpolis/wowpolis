@@ -82,6 +82,7 @@
     border-radius: inherit;
   }
   img {
+    scale: var(--artwork-scale, 1);
     object-fit: cover;
     object-position: center;
     color: transparent;

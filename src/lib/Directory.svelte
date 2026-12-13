@@ -220,13 +220,14 @@
     aspect-ratio: 1;
     position: relative;
     overflow: hidden;
+    background: var(--mint);
+    --artwork-scale: 1.3;
     box-shadow:
       0 0 0 0 var(--surface),
       0 0 0 0 transparent;
   }
   [aria-current] span {
     border-color: var(--text);
-    background: var(--surface);
     box-shadow:
       0 0 0 2px var(--surface),
       0 0 0 4px var(--ring);

@@ -10,16 +10,6 @@
   let modal: HTMLDialogElement
   let controller: AbortController | undefined
   const warnings = new SvelteMap<string, number | null>()
-  const total = $derived(projects.reduce((sum, item) => sum + item.total, 0))
-  const allWarnings = $derived.by(() => {
-    let count = 0
-    for (const project of projects) {
-      const value = warnings.get(project.revision)
-      if (value == null) return value
-      count += value
-    }
-    return count
-  })
 
   function open() {
     modal.showModal()
@@ -119,12 +109,6 @@
         </li>
       {/each}
     </ul>
-    {#if projects.length > 1}
-      <div class="totals">
-        All projects
-        {@render counts(allWarnings, total)}
-      </div>
-    {/if}
   {/if}
   <footer>
     <a
@@ -198,7 +182,6 @@
   li,
   .counts,
   .counts > span,
-  .totals,
   a {
     display: flex;
     align-items: center;
@@ -271,14 +254,6 @@
   }
   .warnings {
     color: var(--warning);
-  }
-  .totals {
-    border-top: 1px solid var(--border);
-    padding: 14px 9px 4px;
-    font-size: 12px;
-    gap: 10px;
-    flex-wrap: wrap;
-    justify-content: space-between;
   }
   footer {
     display: grid;

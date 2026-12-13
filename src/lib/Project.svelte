@@ -2,11 +2,13 @@
   import { onMount } from 'svelte'
   import Artwork from './Artwork.svelte'
   import Icon from './Icon.svelte'
-  import Code from './Code.svelte'
+  import Examples from './Examples.svelte'
+  import Copy from './Copy.svelte'
+  import { desktop, mobile, previewHeight } from './example-layout.ts'
   import Changes from './Changes.svelte'
   import {
     github,
-    pepy,
+    pypi,
     compact,
     validCount,
     anchor,
@@ -17,6 +19,7 @@
 
   let { project }: { project: Project } = $props()
   const title = $props.id()
+  const install = $derived(`pip install ${project.package}`)
   let stale = $state(false)
   let article: HTMLElement
   let examples = $state<string[]>([])
@@ -90,7 +93,9 @@
       title="Open on GitHub"
       aria-label={`Open ${project.name} on GitHub`}
     >
-      <Artwork src={asset(project, 'sprite.png')} minimum={864} loading="lazy" />
+      <span class="portrait">
+        <Artwork src={asset(project, 'sprite.png')} minimum={864} loading="lazy" />
+      </span>
       <span class="badge"><Icon name="external" size={16} /></span>
     </a>
     <div class="detail">
@@ -110,11 +115,11 @@
           {/if}
           {#if counts.downloads !== null}
             <a
-              href={pepy(project)}
+              href={pypi(project)}
               target="_blank"
               rel="noreferrer"
-              title={`${counts.downloads} downloads in the last 30 days · PePY`}
-              aria-label={`${compact(counts.downloads)}/mo downloads in the last 30 days · PePY`}
+              title={`${counts.downloads} downloads in the last 30 days · View on PyPI`}
+              aria-label={`${compact(counts.downloads)} downloads per month · View ${project.package} on PyPI`}
             >
               <Icon name="download" size={16} />{compact(counts.downloads)}<span>/mo</span>
             </a>
@@ -122,7 +127,11 @@
         </div>
       </div>
       <p>{project.summary}</p>
-      <div class="installation"><Code value={`pip install ${project.package}`} /></div>
+      <div class="installation">
+        <Icon name="terminal" size={18} />
+        <code>{install}</code>
+        <Copy value={install} label="install command" />
+      </div>
     </div>
   </header>
   <section
@@ -137,12 +146,15 @@
         <button onclick={loadExamples}><Icon name="reload" />Retry examples</button>
       {/if}
     {:else if examples.length}
-      {#each examples as value, index}
-        <Code {value} {index} />
-      {/each}
+      <Examples values={examples} />
     {:else}
       {#each project.lines as lines}
-        <div class="loading" class:long={lines > 3} style:--lines={lines} aria-hidden="true"></div>
+        <div
+          class="loading"
+          style:--desktop={previewHeight(lines, desktop) + 'px'}
+          style:--mobile={previewHeight(lines, mobile) + 'px'}
+          aria-hidden="true"
+        ></div>
       {/each}
     {/if}
   </section>
@@ -180,7 +192,7 @@
     flex-shrink: 0;
     border-radius: 50%;
     border: 1px solid var(--border-strong);
-    background: var(--surface);
+    background: var(--mint);
     box-shadow: 0 0 0 0 transparent;
     transition:
       border-color 0.35s,
@@ -196,6 +208,13 @@
   }
   .sprite:active {
     transform: scale(0.96);
+  }
+  .portrait {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    overflow: hidden;
+    --artwork-scale: 1.3;
   }
   .badge {
     display: grid;
@@ -270,6 +289,24 @@
     white-space: pre-line;
     overflow-wrap: anywhere;
   }
+  .installation {
+    display: flex;
+    align-items: center;
+    min-height: 50px;
+    gap: 13px;
+    padding: 5px 7px 5px 16px;
+    border-radius: 13px;
+    background: var(--code);
+    color: var(--mint);
+    box-shadow: 0 6px 16px #23261f07;
+  }
+  .installation code {
+    color: #f1f3f2;
+    font: inherit;
+    margin-right: auto;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+  }
   .examples {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -278,7 +315,7 @@
   .loading {
     border-radius: 16px;
     background: var(--soft);
-    min-height: calc(57px + min(22rem, var(--lines) * 21px + 3px));
+    min-height: var(--desktop);
   }
   .examples button {
     grid-column: 1/-1;
@@ -291,15 +328,17 @@
     background: var(--soft);
   }
   @media (max-width: 800px) {
+    .installation {
+      font-size: 12px;
+      gap: 9px;
+      padding-left: 13px;
+    }
     .examples {
       grid-template-columns: minmax(0, 1fr);
       gap: 12px;
     }
     .loading {
-      min-height: calc(58px + 20.4px * var(--lines));
-    }
-    .loading.long {
-      min-height: 146.2px;
+      min-height: var(--mobile);
     }
     article {
       gap: 20px;

@@ -18,7 +18,6 @@ export const organization = 'https://github.com/Wowpolis'
 export const github = (p: Links) => `https://github.com/${p.repo}`
 export const pypi = (p: Links) => `https://pypi.org/project/${p.package}/`
 export const packageSlug = (p: Links) => p.package.toLowerCase().replace(/[-_.]+/g, '-')
-export const pepy = (p: Links) => `https://pepy.tech/projects/${packageSlug(p)}`
 export const anchor = (p: Project) => `project-${p.name.toLowerCase().replaceAll(' ', '+')}`
 export const asset = (p: Project, path: string) => `/project/${p.revision}/${path}`
 
